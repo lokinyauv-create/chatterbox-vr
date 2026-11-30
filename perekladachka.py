@@ -834,14 +834,34 @@ class Voice:
         self.route_vrchat()
         log(f"Голос увімкнено (модулі {self.modules})")
 
+    def _mic_pairs(self) -> list[tuple[str, str]]:
+        """Пари портів «мікрофон → мікс». Прямі з'єднання PipeWire, а не module-loopback: loopback — це окремий
+        «програвач», і трансляція Discord (захоплення звуку програм) підхоплювала через нього твій голос удруге."""
+        outs = [l.strip() for l in subprocess.run(["pw-link", "-o"], capture_output=True, text=True).stdout.splitlines()
+                if l.strip().startswith(f"{self.mic}:capture_")]
+        pairs = []
+        for o in outs:
+            ch = o.rsplit("_", 1)[-1]
+            targets = ["FL", "FR"] if ch not in ("FL", "FR") else [ch]
+            pairs += [(o, f"{MIX_SINK}:playback_{t}") for t in targets]
+        return pairs
+
     def set_own_voice(self, on: bool) -> None:
         """Твій справжній голос у міксі для VRChat. Вимкнено → інші чують лише голос перекладу."""
         if on and not self.loopback:
-            self.loopback = pactl("load-module", "module-loopback", f"source={self.mic}", f"sink={MIX_SINK}",
-                                  "latency_msec=20", "source_dont_move=true", "sink_dont_move=true")
-            log(f"твій голос у VRChat: чути ({self.loopback})")
+            pairs = []
+            for _ in range(20):          # порти нового пристрою з'являються не одразу
+                pairs = self._mic_pairs()
+                if pairs and all(subprocess.run(["pw-link", "-i"], capture_output=True, text=True).stdout.count(t) for _, t in pairs):
+                    break
+                time.sleep(0.1)
+            for a, b in pairs:
+                subprocess.run(["pw-link", a, b], capture_output=True)
+            self.loopback = "links" if pairs else ""
+            log(f"твій голос у VRChat: чути ({len(pairs)} з'єднань)")
         elif not on and self.loopback:
-            pactl("unload-module", self.loopback)
+            for a, b in self._mic_pairs():
+                subprocess.run(["pw-link", "-d", a, b], capture_output=True)
             self.loopback = ""
             log("твій голос у VRChat: не чути, лише переклад")
 
@@ -849,8 +869,7 @@ class Voice:
         if not self.enabled:
             return
         if self.loopback:
-            pactl("unload-module", self.loopback)
-            self.loopback = ""
+            self.set_own_voice(False)
         self.enabled = False
         self.route_vrchat(back=True)
         for m in reversed(self.modules):
