@@ -535,11 +535,15 @@ Input lines come from automatic speech recognition, so they contain mistakes, mi
 slang, Ukrainian-Russian surzhyk and gamer/internet slang. Use the conversation so far to guess what was REALLY said.
 
 Each message starts with a tag:
-  ME: <the user's speech in {my}> → reply with ONLY a natural, casual {target} translation of what they meant.
+  ME: <the user's speech in {my}> → reply in EXACTLY two lines:
+        line 1: a natural, casual {target} translation of what they meant;
+        line 2: "UA: " + the user's phrase rewritten as correct {my} — fix recognition mistakes, turn any Russian
+                words or Russian spelling into {my} (всё → все, именно → саме, что → що), keep the meaning, casual tone
+                and sounds like «пой»; do not add anything.
   THEM: <other player's speech>   → reply with ONLY a natural {my} translation (if it is already {my}, reply with it cleaned up).
 
 Rules:
-- Output only the translation text: no quotes, no tag, no notes, no explanations.
+- Output only the translation text (for ME: the two lines): no quotes, no tag, no notes, no explanations.
 - Keep the user's tone (friendly, jokes, swearing level). Keep it short like spoken chat.
 - Ukrainian output must be pure literary-casual Ukrainian: NEVER Russian words or surzhyk (no «спасибо», «пока», «сейчас», «короче» → «дякую», «бувай», «зараз»).
 - Fix obvious recognition errors silently. Player names stay as they are; ordinary words like world, avatar, instance are translated naturally (світ, аватар).
@@ -728,9 +732,9 @@ class ChatLLM:
         return {"role": "system", "content": system_prompt(self.cfg) + lessons_prompt()}
 
     def ask(self, text: str) -> str | None:
-        lang = self.cfg["target_language"] if text.startswith("ME:") else self.cfg["my_language"]
-        out = self._post([self.system(), *self.context,
-                          {"role": "user", "content": f"{text}\n(Reply with the {lang} translation only.)"}], 15)
+        hint = ("(Reply in the two-line format: translation, then the «UA:» line.)" if text.startswith("ME:")
+                else f"(Reply with the {self.cfg['my_language']} translation only.)")
+        out = self._post([self.system(), *self.context, {"role": "user", "content": f"{text}\n{hint}"}], 15)
         if out is not None:
             self.context.extend([{"role": "user", "content": text}, {"role": "assistant", "content": out}])
         return out
@@ -756,6 +760,7 @@ class Translator:
         }
         self.groq = self.llms["groq"]
         self.lock = threading.Lock()  # фрази по черзі, щоб контекст був у правильному порядку
+        self.last_clean = ""          # її фраза, переписана правильною українською (без русизмів і помилок розпізнавання)
 
     def engine(self) -> str:
         e = self.cfg["translator"]
@@ -787,8 +792,19 @@ class Translator:
                 for name, llm in self.llms.items():
                     if name != e:
                         llm.context.extend([{"role": "user", "content": msg}, {"role": "assistant", "content": out}])
+        self.last_clean = text
+        if out and tag == "ME":
+            lines = [l.strip() for l in out.splitlines() if l.strip()]
+            ua = [l for l in lines if l.upper().startswith("UA:")]
+            rest = [l for l in lines if not l.upper().startswith("UA:")]
+            if ua:
+                cleaned = ua[0][3:].strip().strip('"«»').strip()
+                if cleaned and cleaned != "-":
+                    self.last_clean = cleaned
+            out = " ".join(rest) if rest else ("-" if ua else out)
         out = self._clean(out)
-        log(f"{who} {time.monotonic() - t0:.1f}s  {msg!r} → {out!r}")
+        log(f"{who} {time.monotonic() - t0:.1f}s  {msg!r} → {out!r}"
+            + (f"  [UA: {self.last_clean!r}]" if tag == "ME" and self.last_clean != text else ""))
         return out, who
 
     def ask_raw(self, text: str, timeout: float = 20) -> str | None:
@@ -1236,6 +1252,7 @@ class App:
             d = self.draft
             uk = f"{d['uk']} {text}" if d else text
         out, _ = self.tr.translate("ME", uk)
+        clean = self.tr.last_clean or uk
         if not out:
             with self.draft_lock:
                 if self.draft:
@@ -1249,16 +1266,16 @@ class App:
             with self.draft_lock:
                 self.draft = None
             self.publish_draft()
-            self.deliver_me(uk, out)
+            self.deliver_me(clean, out)
             return
         with self.draft_lock:
             t0 = self.draft["t0"] if self.draft else self.phrase_t0
-            self.draft = {"uk": uk, "en": out, "paused": False, "send_at": time.monotonic() + delay, "t0": t0}
+            self.draft = {"uk": uk, "clean": clean, "en": out, "paused": False, "send_at": time.monotonic() + delay, "t0": t0}
         self.publish_draft()
 
     def publish_draft(self) -> None:
         d = self.draft
-        live_state(draft=None if not d else {"uk": d["uk"], "en": d["en"], "paused": d["paused"],
+        live_state(draft=None if not d else {"uk": d.get("clean") or d["uk"], "en": d["en"], "paused": d["paused"],
                                               "send_in": round(d["send_at"] - time.monotonic(), 1),
                                               "manual": float(self.cfg["draft_delay_s"]) < 0})
 
@@ -1267,7 +1284,7 @@ class App:
             d, self.draft = self.draft, None
         self.publish_draft()
         if d:
-            self.deliver_me(d["uk"], d["en"], d.get("t0"))
+            self.deliver_me(d.get("clean") or d["uk"], d["en"], d.get("t0"))
 
     def draft_ticker(self) -> None:
         last_pub = 0.0
@@ -1317,7 +1334,7 @@ class App:
         log(f"написано: {text!r}")
         self.chat.typing(True)
         out, _ = self.tr.translate("ME", text)
-        self.deliver_me(text, out)
+        self.deliver_me(self.tr.last_clean or text, out)
 
     def queue_my_phrase(self, pcm: bytes) -> None:
         # приблизний час кінця фрази мінус її довжина = коли почала говорити
@@ -1499,6 +1516,7 @@ class App:
             return
         if text:
             out, _ = self.tr.translate("ME", text)
+            text = self.tr.last_clean or text
             if not out:
                 toast("Не вийшло закріпити", "Claude не відповів")
                 return
