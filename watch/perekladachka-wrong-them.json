@@ -1,0 +1,8 @@
+{
+  "name": "Їх не так",
+  "tooltip": "Іншу людину почула неправильно: переслухати її останню фразу кращою моделлю, перекласти заново й запам'ятати",
+  "icon": "perekladachka-wrong-them.svg",
+  "press": "./perekladachka-watch.sh wrong-them",
+  "active": "./perekladachka-watch.sh wrong-them-active",
+  "interval_ms": 700
+}

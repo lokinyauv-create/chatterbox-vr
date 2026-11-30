@@ -1,0 +1,8 @@
+{
+  "name": "Закріпити",
+  "tooltip": "Закріпити останнє повідомлення над головою (напр. АФК); ще раз — відкріпити (світиться — закріплено)",
+  "icon": "perekladachka-pin.svg",
+  "press": "./perekladachka-watch.sh pin",
+  "active": "./perekladachka-watch.sh pin-active",
+  "interval_ms": 1500
+}

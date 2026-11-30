@@ -1,0 +1,8 @@
+{
+  "name": "Мене не так",
+  "tooltip": "Мене почула або переклала неправильно: скажи, що мала на увазі — Перекладачка виправить і запам'ятає (світиться — слухає пояснення)",
+  "icon": "perekladachka-wrong.svg",
+  "press": "./perekladachka-watch.sh wrong",
+  "active": "./perekladachka-watch.sh wrong-active",
+  "interval_ms": 700
+}

@@ -1,0 +1,8 @@
+{
+  "name": "Голос",
+  "tooltip": "Голос перекладу: інші у VRChat чують переклад англійською (світиться — увімкнено)",
+  "icon": "perekladachka-voice.svg",
+  "press": "./perekladachka-watch.sh voice",
+  "active": "./perekladachka-watch.sh voice-active",
+  "interval_ms": 1500
+}

@@ -1,0 +1,8 @@
+{
+  "name": "Переклад",
+  "tooltip": "Запустити Перекладачку; потім 1 натискання — сховати/показати вікно, 3 поспіль — вимкнути (світиться — працює)",
+  "icon": "perekladachka.svg",
+  "press": "./perekladachka-watch.sh press",
+  "active": "./perekladachka-watch.sh active",
+  "interval_ms": 1500
+}

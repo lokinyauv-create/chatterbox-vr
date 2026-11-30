@@ -1,0 +1,10 @@
+[Unit]
+Description=Перекладачка — голосовий перекладач для VRChat на Claude
+
+[Service]
+ExecStartPre=/usr/bin/rm -f %t/perekladachka/ready %t/perekladachka/live.jsonl %t/perekladachka/hidden %t/perekladachka/clicks
+ExecStart=%h/вайп-кодерка/perekladachka/.venv/bin/python %h/вайп-кодерка/perekladachka/perekladachka.py
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=8
+ExecStopPost=/usr/bin/rm -f %t/perekladachka/ready

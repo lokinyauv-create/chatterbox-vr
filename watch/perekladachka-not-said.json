@@ -1,0 +1,8 @@
+{
+  "name": "Не казали",
+  "tooltip": "Вони нічого не казали: остання «чужа фраза» була музикою або шумом — прибрати й запам'ятати",
+  "icon": "perekladachka-not-said.svg",
+  "press": "./perekladachka-watch.sh not-said",
+  "active": "./perekladachka-watch.sh clear-active",
+  "interval_ms": 5000
+}

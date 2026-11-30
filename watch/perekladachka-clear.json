@@ -1,0 +1,8 @@
+{
+  "name": "Стерти",
+  "tooltip": "Стерти повідомлення над головою у VRChat",
+  "icon": "perekladachka-clear.svg",
+  "press": "./perekladachka-watch.sh clear",
+  "active": "./perekladachka-watch.sh clear-active",
+  "interval_ms": 5000
+}
