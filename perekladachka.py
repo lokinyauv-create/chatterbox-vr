@@ -91,7 +91,8 @@ DEFAULTS = {
     "read_voice": "uk-UA-PolinaNeural",
     "read_rate": "+10%",  # сам перемикає мікрофон VRChat на «Мікрофон + переклад»
     "mic_source": "",          # "" = мікрофон за замовчуванням
-    "others_source": "@DEFAULT_MONITOR@",  # звук ПК (голоси інших)
+    "others_source": "apps",        # apps = лише звук програм нижче (VRChat); "@DEFAULT_MONITOR@" = весь звук ПК
+    "others_apps": ["VRChat.exe"],  # чий звук слухати як «інших» (не Discord, не музику, не власне озвучення)
     "vad_aggressiveness": 2,
     "min_rms_me": 250,
     "min_rms_others": 120,
@@ -962,6 +963,66 @@ class ReadAloud:
                 log(f"Озвучення збій: {e}")
 
 
+OTHERS_SINK = "perekladachka_others"
+
+
+class AppCapture:
+    """Слухає лише звук вибраних програм (VRChat): їхні виходи ДОДАТКОВО з'єднуються з тихим віртуальним пристроєм,
+    який і слухає перекладачка. Ти чуєш VRChat як і раніше; Discord, музика й озвучення перекладачки не потрапляють."""
+
+    def __init__(self, cfg: dict):
+        self.apps = tuple(cfg["others_apps"])
+        self.module = ""
+        for line in pactl("list", "short", "modules").splitlines():
+            if f"sink_name={OTHERS_SINK}" in line:
+                pactl("unload-module", line.split()[0])
+        self.module = pactl("load-module", "module-null-sink", f"sink_name={OTHERS_SINK}", "channels=2",
+                            "channel_map=front-left,front-right", "sink_properties=device.description=Perekladachka_others")
+        threading.Thread(target=self._linker, daemon=True).start()
+
+    @staticmethod
+    def _ports(flag: str) -> dict[str, str]:
+        out = subprocess.run(["pw-link", flag, "-I"], capture_output=True, text=True).stdout
+        ports = {}
+        for line in out.splitlines():
+            parts = line.split(None, 1)
+            if len(parts) == 2 and parts[0].isdigit():
+                ports.setdefault(parts[1].strip(), parts[0])   # назва → id (перший)
+        return ports
+
+    def _linker(self) -> None:
+        known: set[tuple[str, str]] = set()
+        while True:
+            try:
+                outs = subprocess.run(["pw-link", "-o", "-I"], capture_output=True, text=True).stdout
+                ins = self._ports("-i")
+                sink = {ch: ins.get(f"{OTHERS_SINK}:playback_{ch}") for ch in ("FL", "FR")}
+                for line in outs.splitlines():
+                    parts = line.split(None, 1)
+                    if len(parts) != 2 or not parts[0].isdigit():
+                        continue
+                    pid, name = parts[0], parts[1].strip()
+                    app, _, port = name.partition(":")
+                    if app not in self.apps or not port.startswith("output_"):
+                        continue
+                    ch = port.removeprefix("output_")
+                    targets = [sink.get(ch)] if ch in sink else list(sink.values())  # моно → в обидва канали
+                    for t in targets:
+                        if t and (pid, t) not in known:
+                            r = subprocess.run(["pw-link", pid, t], capture_output=True, text=True)
+                            if r.returncode == 0 or "exists" in r.stderr.lower():
+                                if (pid, t) not in known and r.returncode == 0:
+                                    log(f"слухаю звук {name}")
+                                known.add((pid, t))
+            except Exception as e:  # noqa: BLE001
+                log(f"AppCapture збій: {e}")
+            time.sleep(3)
+
+    def stop(self) -> None:
+        if self.module.isdigit():
+            pactl("unload-module", self.module)
+
+
 # ───────────────────────── слухач (мікрофон або звук ПК) ─────────────────────────
 
 class Listener(threading.Thread):
@@ -1055,6 +1116,7 @@ class App:
         self.reader = ReadAloud(self.cfg)
         self.work: queue.Queue = queue.Queue()
         self.window_handle = ""
+        self.app_capture: AppCapture | None = None
         # VRChat шле MuteSelf лише при зміні — пам'ятаю останній стан між перезапусками
         try:
             self.muted = bool(json.loads((RUN_DIR / "state.json").read_text()).get("muted", False))
@@ -1076,7 +1138,11 @@ class App:
                                    self.queue_my_phrase, self.on_my_speech_start,
                                    self.on_my_speech_end)]
         if self.cfg["translate_others"]:
-            self.listeners.append(Listener("інші", self.cfg["others_source"], self.cfg, self.cfg["min_rms_others"],
+            src = self.cfg["others_source"]
+            if src == "apps":
+                self.app_capture = AppCapture(self.cfg)
+                src = f"{OTHERS_SINK}.monitor"
+            self.listeners.append(Listener("інші", src, self.cfg, self.cfg["min_rms_others"],
                                            lambda pcm: self.work.put(("THEM", pcm))))
 
     def deliver_me(self, text: str, out: str | None, said_at: float | None = None) -> None:
@@ -1611,6 +1677,8 @@ class App:
         for l in self.listeners:
             l.stop()
         self.voice.disable()
+        if self.app_capture:
+            self.app_capture.stop()
         self.tr.claude.stop()
         self.chat.clear()  # вимкнула — текст над головою теж прибрати
         READY_FLAG.unlink(missing_ok=True)

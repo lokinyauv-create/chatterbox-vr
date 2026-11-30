@@ -26,6 +26,7 @@ curl -fsSL https://raw.githubusercontent.com/lokinyauv-create/perekladachka/main
 - ✍ **Писати замість говорити**: поле внизу вікна; 📌 **закріпити** повідомлення (наприклад, «АФК»).
 - 🧠 **Навчається**: «Мене не так» / «Їх не так» — скажи чи напиши, що було насправді, і вона запам'ятає слова.
 - 🔇 «Не казали»: прибирає фрази, які розпізнавач «почув» у музиці, і більше їх не показує.
+- 🎧 Слухає **лише звук VRChat** (не Discord, не музику на ПК, не власне озвучення): `others_apps` у налаштуваннях.
 - 🔇 Розуміє м'ют VRChat: можна не перекладати, коли ти в м'юті.
 - ⚙ Вибір: **хто чує** (Whisper на Groq / ElevenLabs Scribe / OpenAI) і **хто перекладає** (Claude Sonnet / Opus / Haiku, Groq, OpenAI, Gemini).
 - ⌚ Кнопки годинника **WayVR**: «Переклад» (1 натискання ховає/показує вікно, 3 поспіль вимикають), «Голос», «Мене не так», «Їх не так», «Стерти», «Не казали», «Закріпити».
@@ -41,6 +42,7 @@ curl -fsSL https://raw.githubusercontent.com/lokinyauv-create/perekladachka/main
 
 ## Як це працює (технічно)
 - `perekladachka.py`: служба `perekladachka.service` (systemd --user). `parec` → VAD (webrtcvad) → STT → Claude (`claude -p --input-format stream-json`, постійна сесія без інструментів) → OSC `/chatbox/input` на 127.0.0.1:9000; `MuteSelf` з порту 9001.
+- Голоси інших: виходи `VRChat.exe` додатково з'єднуються (`pw-link`) з null-sink `perekladachka_others`, який і слухається.
 - `perekladachka-vikno.py`: вікно «Розмова» (PySide6), запускається всередині WayVR (`wayvrctl process-launch`); `--keys` відкриває вікно ключів.
 - Голос перекладу: edge-tts → null-sink `perekladachka_mix` (+ loopback твого мікрофона), VRChat пишеться з `perekladachka_mix.monitor`.
 - Налаштування: `~/.config/perekladachka/config.json` (мови, `my_gender`, моделі, час); уроки: `уроки.json`; шум: `шум.json`.
