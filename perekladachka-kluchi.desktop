@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Перекладачка — ключі ШІ
+Name=Chatterbox VR — ключі ШІ
 Comment=Вставити ключі ElevenLabs / OpenAI / Gemini / Groq для Перекладачки
 Exec=PEREKLADACHKA_DIR/.venv/bin/python PEREKLADACHKA_DIR/perekladachka-vikno.py --keys
 Icon=preferences-desktop-locale

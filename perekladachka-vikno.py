@@ -539,7 +539,7 @@ class KeysWindow(QWidget):
 
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Перекладачка — ключі ШІ")
+        self.setWindowTitle("Chatterbox VR — ключі ШІ")
         self.setStyleSheet("QWidget{background:#14121c;color:white;} QLineEdit{background:#1d1b28;border:2px solid #4b3f73;"
                            "border-radius:10px;padding:6px 10px;} QLineEdit:focus{border-color:#a98bff;}")
         lay = QVBoxLayout(self)
