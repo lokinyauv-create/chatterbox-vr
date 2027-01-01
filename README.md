@@ -35,6 +35,8 @@ Uninstall: `~/.local/share/perekladachka/app/uninstall.sh`
 
 ## Privacy
 Audio of phrases (only while someone speaks) goes to the chosen recognizer (Groq / ElevenLabs / OpenAI); text goes to the chosen AI.
+If you turn on a spoken translation or read-aloud, that text goes to Microsoft's online voices (edge-tts).
+If no Groq key is set and [VRCT](https://github.com/misyaguziya/VRCT) is installed, the Groq key saved in VRCT is used.
 Keys, settings and lessons stay on your PC: `~/.config/perekladachka/`. Log and conversation: `~/.local/state/perekladachka/`.
 
 ## Limitations
@@ -88,6 +90,8 @@ curl -fsSL https://raw.githubusercontent.com/lokinyauv-create/chatterbox-vr/main
 
 ### Приватність
 Звук фраз (лише коли хтось говорить) іде до вибраного розпізнавача (Groq / ElevenLabs / OpenAI), текст іде до вибраного ШІ.
+Якщо ввімкнути голос перекладу чи читання вголос, цей текст іде до онлайн-голосів Microsoft (edge-tts).
+Якщо ключа Groq не вказано, а на ПК є [VRCT](https://github.com/misyaguziya/VRCT), береться ключ Groq, збережений у VRCT.
 Ключі, налаштування й уроки лежать лише у тебе: `~/.config/perekladachka/`. Журнал і розмова: `~/.local/state/perekladachka/`.
 
 ### Обмеження

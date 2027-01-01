@@ -7,6 +7,6 @@ REPO="lokinyauv-create/chatterbox-vr"
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 TAG="$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" | grep -o '"tag_name": *"[^"]*"' | cut -d'"' -f4 || true)"
 REF="${TAG:+refs/tags/$TAG}"; REF="${REF:-refs/heads/main}"
-echo "Завантажую Перекладачку ${TAG:-main}… / Downloading Perekladachka…"
+echo "Downloading Chatterbox VR ${TAG:-main}… / Завантажую Chatterbox VR…"
 curl -fsSL "https://codeload.github.com/$REPO/tar.gz/$REF" | tar -xz -C "$T" --strip-components=1
 PEREKLADACHKA_HOME="${PEREKLADACHKA_HOME:-$HOME/.local/share/perekladachka/app}" bash "$T/install.sh" "$@"
